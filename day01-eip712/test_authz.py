@@ -155,3 +155,43 @@ def test_rejected_request_does_not_burn_a_nonce(payer, bad_call):
 
     # The customer's real next payment must still go through
     assert verify_and_consume(nxt, nxt_sig, now=NOW) == payer.address
+
+
+# ---------- step 5: high-s twin ----------
+
+SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+
+
+def high_s_twin(sig: bytes) -> bytes:
+    """Same r, s flipped to N - s, v flipped 27 <-> 28. Same signer, different bytes."""
+    r, s, v = sig[:32], int.from_bytes(sig[32:64], "big"), sig[64]
+    return bytes(r) + (SECP256K1_N - s).to_bytes(32, "big") + bytes([55 - v])
+
+
+def test_high_s_twin_fools_plain_recovery(payer):
+    """Shows the problem: the library happily recovers the payer from the twin."""
+    from eth_account.messages import encode_typed_data
+    from authz import build_typed_data
+
+    intent = make_intent(payer)
+    sig = bytes(sign_intent(payer.key, intent))
+    twin = high_s_twin(sig)
+    signable = encode_typed_data(full_message=build_typed_data(intent))
+
+    assert twin != sig
+    assert Account.recover_message(signable, signature=twin) == payer.address
+
+
+def test_high_s_twin_is_rejected(payer):
+    intent = make_intent(payer)
+    twin = high_s_twin(bytes(sign_intent(payer.key, intent)))
+    with pytest.raises(InvalidSignature):
+        verify_and_consume(intent, twin, now=NOW)
+
+
+def test_high_s_twin_does_not_burn_a_nonce(payer):
+    intent = make_intent(payer)
+    sig = bytes(sign_intent(payer.key, intent))
+    with pytest.raises(InvalidSignature):
+        verify_and_consume(intent, high_s_twin(sig), now=NOW)
+    assert verify_and_consume(intent, sig, now=NOW) == payer.address
