@@ -1,0 +1,7 @@
+# Daily build challenges
+
+One small, production-minded build a day across DevOps, AI engineering, Web3 and the MEAN/MERN/MEVN stacks. Each folder is one challenge with its own tests.
+
+| Day | Topic | Folder |
+| --- | --- | --- |
+| 01 | EIP-712 typed-data signatures with replay protection | day01-eip712 |
