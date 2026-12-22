@@ -1,6 +1,6 @@
+import time
 from eth_account import Account
 from eth_account.messages import encode_typed_data
-import time
 from eth_utils import to_checksum_address
 
 DOMAIN = {
@@ -49,6 +49,14 @@ class Expired(Exception):
     pass
 
 
+class BadNonce(Exception):
+    pass
+
+
+# Next nonce we expect from each address. In-memory for now.
+_next_nonce: dict[str, int] = {}
+
+
 def verify_and_consume(intent: dict, signature: bytes, now: int | None = None) -> str:
     # 1. Use the real clock unless a test passes its own time
     if now is None:
@@ -71,5 +79,11 @@ def verify_and_consume(intent: dict, signature: bytes, now: int | None = None) -
     if to_checksum_address(intent["from"]) != signer:
         raise InvalidSignature("signer does not match intent['from']")
 
-    # 6. Verified
+    # 6. Replay protection: this must be the next nonce for this signer
+    expected = _next_nonce.get(signer, 0)
+    if intent["nonce"] != expected:
+        raise BadNonce(f"expected nonce {expected}, got {intent['nonce']}")
+
+    # 7. Every check passed, so now (and only now) use up the nonce
+    _next_nonce[signer] = expected + 1
     return signer
