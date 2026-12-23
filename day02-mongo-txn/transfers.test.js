@@ -2,7 +2,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { startDb } = require('./db');
-const { Account, Ledger } = require('./models');
+const { Account, Ledger, Outbox } = require('./models');
 const { createApp } = require('./app');
 
 let stopDb;
@@ -24,7 +24,7 @@ after(async () => {
 
 // Every test starts from the same clean state: A has ₦10,000, B has ₦0
 beforeEach(async () => {
-  await Promise.all([Account.deleteMany({}), Ledger.deleteMany({})]);
+  await Promise.all([Account.deleteMany({}), Ledger.deleteMany({}), Outbox.deleteMany({})]);
   await Account.create([{ _id: 'A', balanceMinor: 1_000_000 }, { _id: 'B', balanceMinor: 0 }]);
 });
 

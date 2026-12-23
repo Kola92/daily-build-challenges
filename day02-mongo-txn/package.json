@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "node --test transfers.test.js"
+    "test": "node --test transfers.test.js outbox.test.js"
   },
   "keywords": [],
   "author": "",
