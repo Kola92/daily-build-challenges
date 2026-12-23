@@ -51,3 +51,25 @@ def test_small_k_lets_a_single_first_place_win():
     bm25 = ["X", "p", "q", "r", "Y"]
     dense = ["s", "t", "u", "v", "Y"]
     assert rrf([bm25, dense], k=1)[0] == "X"
+
+
+def test_no_weights_is_plain_rrf():
+    lists = [["a", "b", "c"], ["c", "a", "d"]]
+    assert rrf(lists) == rrf(lists, weights=[1.0, 1.0])
+
+
+def test_weight_zero_ignores_that_list():
+    assert rrf([["a", "b"], ["z", "y"]], weights=[1.0, 0.0])[:2] == ["a", "b"]
+
+
+def test_heavier_weight_changes_the_winner():
+    # Equal weights: a (1st, 3rd) and b (3rd, 1st) tie, and the id picks a.
+    # Weight the second list double and its favourite, b, wins.
+    lists = [["a", "x", "b"], ["b", "y", "a"]]
+    assert rrf(lists)[0] == "a"
+    assert rrf(lists, weights=[1.0, 2.0])[0] == "b"
+
+
+def test_weights_must_match_the_number_of_lists():
+    with pytest.raises(ValueError):
+        rrf([["a"], ["b"]], weights=[1.0])
