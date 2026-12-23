@@ -1,6 +1,7 @@
 const express = require('express');
 
 const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '127.0.0.1'; // local only by default; the container sets 0.0.0.0
 const GRACEFUL = process.env.GRACEFUL !== '0'; // GRACEFUL=0 runs the broken version, with no shutdown handling
 const STARTUP_MS = 3_000; // pretend start-up: connecting to the database, warming caches
 const DRAIN_DELAY_MS = 5_000; // keep serving while load balancers notice we're leaving
@@ -26,7 +27,7 @@ app.get('/work', async (_req, res) => {
   res.json({ ok: true });
 });
 
-const server = app.listen(PORT, '127.0.0.1', () => {
+const server = app.listen(PORT, HOST, () => {
   log('listening', `port ${PORT}`);
   setTimeout(() => {
     ready = true;

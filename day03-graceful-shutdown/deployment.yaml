@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: graceful-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: graceful-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # never drop below 3 ready pods during a deploy
+      maxSurge: 1 # start one new pod at a time, before an old one is stopped
+  template:
+    metadata:
+      labels:
+        app: graceful-api
+    spec:
+      terminationGracePeriodSeconds: 30 # time from the stop signal to SIGKILL; preStop (5 s) + our 20 s hard exit fit inside it
+      containers:
+        - name: api
+          image: your-registry/day03-graceful-shutdown:1.0.0 # placeholder: build from the Dockerfile and push to your registry
+          ports:
+            - containerPort: 3000
+          startupProbe: # holds off liveness until boot finishes, so a slow start isn't mistaken for a hang
+            httpGet:
+              path: /healthz
+              port: 3000
+            periodSeconds: 1 # check every second while starting
+            failureThreshold: 30 # allow up to 30 s to boot before giving up
+          readinessProbe: # "send me traffic?" Fails during our 3 s warm-up and as soon as shutdown starts
+            httpGet:
+              path: /readyz
+              port: 3000
+            periodSeconds: 2 # check often, so traffic stops quickly
+            failureThreshold: 1 # one 503 is enough to take the pod out of the Service
+          livenessProbe: # "is the process stuck?" Only checks the process, never the database
+            httpGet:
+              path: /healthz
+              port: 3000
+            periodSeconds: 10 # no need to check a healthy process often
+            failureThreshold: 3 # three misses in a row (30 s) before a restart, so a short pause isn't fatal
+          lifecycle:
+            preStop: # runs before SIGTERM is sent: gives load balancers time to stop sending us traffic
+              exec:
+                command: ["sleep", "5"] # 5 s; node:22-alpine includes sleep
+          resources:
+            requests:
+              cpu: 100m # a tenth of a CPU reserved for scheduling
+              memory: 128Mi # memory reserved for scheduling
+            limits:
+              memory: 256Mi # the pod is killed if it goes over this
