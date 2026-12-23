@@ -5,3 +5,4 @@ One small, production-minded build a day across DevOps, AI engineering, Web3 and
 | Day | Topic | Folder |
 | --- | --- | --- |
 | 01 | EIP-712 typed-data signatures with replay protection | day01-eip712 |
+| 02 | MongoDB multi-document transactions for a ledger transfer | day02-mongo-txn |
