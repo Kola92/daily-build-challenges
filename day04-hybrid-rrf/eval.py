@@ -11,7 +11,7 @@ from metrics import recall_at_k, reciprocal_rank
 from retrievers import BM25Retriever, DenseRetriever
 
 DEPTH = 50   # how many results to take from each retriever before fusing
-K_RRF = 60
+K_RRF = 10   # chosen by sweep.py: matches dense on recall@5 and never misses an exact code
 
 bm25 = BM25Retriever(CHUNKS)
 dense = DenseRetriever(CHUNKS, kind=os.environ.get("DENSE", "auto"))
