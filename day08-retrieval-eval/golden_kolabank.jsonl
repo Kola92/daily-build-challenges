@@ -1,0 +1,20 @@
+{"qid": "k01", "query": "money don comot for my account but my sister never see am", "relevant": {"c01": 2, "c33": 1}}
+{"qid": "k02", "query": "my transfer failed 2 days ago and the money still hasn't come back", "relevant": {"c33": 2, "c01": 1}}
+{"qid": "k03", "query": "what is code 51", "relevant": {"c03": 2}}
+{"qid": "k04", "query": "error 57 when I try to send 100k", "relevant": {"c04": 2, "c06": 1}}
+{"qid": "k05", "query": "the other bank is asking me for a session ID", "relevant": {"c05": 2}}
+{"qid": "k06", "query": "how do I move my account from tier 1 to tier 3", "relevant": {"c07": 2, "c06": 1}}
+{"qid": "k07", "query": "someone called saying they are from KolaBank and asked for my BVN", "relevant": {"c08": 2, "c26": 2}}
+{"qid": "k08", "query": "I dropped my card in a danfo", "relevant": {"c09": 2, "c10": 1}}
+{"qid": "k09", "query": "how much is a new mastercard", "relevant": {"c10": 2}}
+{"qid": "k10", "query": "ATM didn't give me cash but I was debited", "relevant": {"c11": 2}}
+{"qid": "k11", "query": "POS said declined but the money left my account", "relevant": {"c12": 2}}
+{"qid": "k12", "query": "how do I start using *7722#", "relevant": {"c13": 2}}
+{"qid": "k13", "query": "the app keeps logging me out", "relevant": {"c16": 2}}
+{"qid": "k14", "query": "new phone and the app says device not bound", "relevant": {"c15": 2}}
+{"qid": "k15", "query": "I forgot my transaction PIN", "relevant": {"c18": 2}}
+{"qid": "k16", "query": "if I break my savings plan early do I lose the interest", "relevant": {"c19": 2}}
+{"qid": "k17", "query": "can I get a loan against my salary", "relevant": {"c21": 2, "c22": 1}}
+{"qid": "k18", "query": "I got an SMS with a link to verify my account", "relevant": {"c27": 2, "c26": 1}}
+{"qid": "k19", "query": "how much do you charge to send 20000", "relevant": {"c28": 2}}
+{"qid": "k20", "query": "I changed my SIM, how do I get OTPs on my new number", "relevant": {"c31": 2}}
