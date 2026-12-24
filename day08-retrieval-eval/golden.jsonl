@@ -1,0 +1,12 @@
+{"qid": "q01", "query": "I sent money to the wrong account, can I reverse it?", "relevant": {"reversal-policy": 2, "dispute-timeline": 2}}
+{"qid": "q02", "query": "why did una charge me 50 naira on my transfer", "relevant": {"transfer-fees": 2, "stamp-duty": 1}}
+{"qid": "q03", "query": "my card don loss, how I go block am", "relevant": {"card-freeze": 2}}
+{"qid": "q04", "query": "transfer failed with code 91", "relevant": {"nip-codes": 2, "failed-transfers": 1}}
+{"qid": "q05", "query": "how much can tier 1 send in a day", "relevant": {"account-tiers": 2}}
+{"qid": "q06", "query": "*7722# is not responding", "relevant": {"ussd": 2}}
+{"qid": "q07", "query": "can I pay back my flexiloan early", "relevant": {"flexiloan": 2}}
+{"qid": "q08", "query": "someone called me asking for my OTP", "relevant": {"fraud-otp": 2, "phishing": 1}}
+{"qid": "q09", "query": "I need a bank statement for my visa", "relevant": {"statements": 2}}
+{"qid": "q10", "query": "app says my account is dormant", "relevant": {"dormant-accounts": 2}}
+{"qid": "q11", "query": "POS declined but I was debited", "relevant": {"pos-disputes": 2, "failed-transfers": 1}}
+{"qid": "q12", "query": "who won the match yesterday", "relevant": {}}

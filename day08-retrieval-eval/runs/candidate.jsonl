@@ -1,0 +1,12 @@
+{"qid": "q01", "ranked": ["reversal-policy", "reversal-policy", "failed-transfers", "transfer-fees", "pos-disputes"]}
+{"qid": "q02", "ranked": ["transfer-fees", "stamp-duty", "account-tiers"]}
+{"qid": "q03", "ranked": ["card-freeze", "card-replacement", "fraud-otp"]}
+{"qid": "q04", "ranked": ["nip-codes", "failed-transfers", "pos-disputes"]}
+{"qid": "q05", "ranked": ["account-tiers", "transfer-fees", "account-upgrade"]}
+{"qid": "q06", "ranked": ["ussd", "ussd-register", "phone-number-change"]}
+{"qid": "q07", "ranked": ["flexiloan", "flexiloan-terms", "swiftsave"]}
+{"qid": "q08", "ranked": ["access-reset", "fraud-otp", "phishing"]}
+{"qid": "q09", "ranked": ["statements", "dormant-accounts", "fx-accounts"]}
+{"qid": "q10", "ranked": ["dormant-accounts", "phone-number-change", "statements"]}
+{"qid": "q11", "ranked": ["atm-disputes", "card-freeze", "failed-transfers"]}
+{"qid": "q12", "ranked": ["fx-accounts", "swiftsave"]}
