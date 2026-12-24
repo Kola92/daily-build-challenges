@@ -43,7 +43,7 @@ stranger = make_block(21, "0xnotourblock", [])
 try:
     ix.on_block(stranger)
     check("a block that doesn't extend our chain is refused for now", False, "it was accepted")
-except NotImplementedError:
-    check("a block that doesn't extend our chain is refused for now (step 2 handles it)", True)
+except ValueError:
+    check("a block that doesn't extend our chain is refused when there is no node to ask", True)
 
 print(f"\n{sum(results)}/{len(results)} checks passed")

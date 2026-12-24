@@ -15,11 +15,12 @@ PENDING, CONFIRMED, REVERTED = "PENDING", "CONFIRMED", "REVERTED"
 class Indexer:
     def __init__(self, confirmations=12, get_block=None):
         self.n = confirmations
-        self.get_block = get_block      # look up a block by hash, like eth_getBlockByHash (step 2)
+        self.get_block = get_block      # look up a block by hash, like eth_getBlockByHash
         self.canonical = {}             # block number -> block, our current view of the chain
         self.seen = set()               # every block hash we've already processed
         self.deposits = {}              # (tx_hash, idx) -> deposit record
         self.ledger = {}                # account -> credited amount
+        self.reorgs = []                # (orphaned block count, new head) for each reorg, for checks
 
     @property
     def head(self):
@@ -29,24 +30,76 @@ class Indexer:
         b = self.canonical.get(number)
         return b["hash"] if b else None
 
+    # ---- the main entry point -------------------------------------------------
+
     def on_block(self, block):
         # Already processed this exact block (the feed sent it twice): nothing to do.
         if block["hash"] in self.seen:
             return
+
+        branch = self._branch_ending_at(block)       # blocks to add, oldest first
+        fork_point = branch[0]["number"] - 1         # last block both chains agree on
         head = self.head
-        if head is not None and (block["number"] != head + 1 or block["parent_hash"] != self.hash_at(head)):
-            raise NotImplementedError("this block doesn't extend our chain: reorg handling comes in step 2")
-        self._apply(block)
+
+        if head is not None and branch[0]["number"] <= head:
+            orphaned = head - fork_point
+            # Step 3 adds a safety check here, before anything changes.
+            self._roll_back_above(fork_point)
+            self.reorgs.append((orphaned, block["number"]))
+
+        for b in branch:
+            self._apply(b)
         self._promote()
+
+    # ---- helpers ----------------------------------------------------------------
+
+    def _branch_ending_at(self, block):
+        """Walk back from block until its parent is a block we hold. Returns the new
+        blocks to add, oldest first. For a normal next block that's just [block]."""
+        branch = [block]
+        while True:
+            first = branch[0]
+            ours = self.hash_at(first["number"] - 1)
+            if ours == first["parent_hash"] or not self.canonical:
+                return branch                      # attaches to our chain (or it's the very first block)
+            ahead_of_us = first["number"] - 1 > self.head   # blocks missing between our head and this one
+            if ours is None and not ahead_of_us:
+                # Walked back past the oldest block we hold without finding a match.
+                raise ValueError(f"no common ancestor found above #{first['number'] - 1}")
+            # Either blocks are missing between our head and this one, or its parent doesn't
+            # match what we hold at that height (another branch). Either way, fetch the
+            # parent (like eth_getBlockByHash) and keep walking back.
+            if self.get_block is None:
+                raise ValueError(f"block #{first['number']} doesn't attach to our chain, and there's no node to ask")
+            branch.insert(0, self.get_block(first["parent_hash"]))
+
+    def _roll_back_above(self, fork_point):
+        for number in sorted((n for n in self.canonical if n > fork_point), reverse=True):
+            orphan = self.canonical.pop(number)
+            for d in orphan["deposits"]:
+                rec = self.deposits[self._key(orphan, d)]
+                if rec["block_hash"] == orphan["hash"]:
+                    rec["status"] = REVERTED
+                    rec["block_number"] = rec["block_hash"] = None
+
+    @staticmethod
+    def _key(block, d):
+        """A deposit's identity: its transaction and its position in it. Never the block."""
+        return (d["tx_hash"], d["idx"])
 
     def _apply(self, block):
         self.canonical[block["number"]] = block
         self.seen.add(block["hash"])
         for d in block["deposits"]:
-            key = (d["tx_hash"], d["idx"])     # the deposit's identity: never the block number
-            if key not in self.deposits:
-                self.deposits[key] = {"account": d["account"], "amount": d["amount"], "status": PENDING,
-                                      "block_number": block["number"], "block_hash": block["hash"]}
+            key = self._key(block, d)
+            rec = self.deposits.get(key)
+            if rec is None:
+                rec = self.deposits[key] = {"account": d["account"], "amount": d["amount"], "status": PENDING}
+            if rec["status"] == CONFIRMED:
+                continue   # already credited: never touch it again
+            # New, or orphaned earlier and now included again: same record, new block.
+            rec["status"] = PENDING
+            rec["block_number"], rec["block_hash"] = block["number"], block["hash"]
 
     def _promote(self):
         head = self.head
