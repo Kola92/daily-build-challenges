@@ -12,6 +12,10 @@ Amounts are integers in the token's smallest unit (USDC has 6 decimals, so
 PENDING, CONFIRMED, REVERTED = "PENDING", "CONFIRMED", "REVERTED"
 
 
+class ReorgBeyondConfirmationDepth(Exception):
+    """A reorg would remove a block whose deposits were already credited."""
+
+
 class Indexer:
     def __init__(self, confirmations=12, get_block=None):
         self.n = confirmations
@@ -43,7 +47,13 @@ class Indexer:
 
         if head is not None and branch[0]["number"] <= head:
             orphaned = head - fork_point
-            # Step 3 adds a safety check here, before anything changes.
+            # The oldest orphaned block has exactly `orphaned` confirmations. If that's
+            # N or more, its deposits were credited. Refuse BEFORE changing anything.
+            if orphaned >= self.n:
+                raise ReorgBeyondConfirmationDepth(
+                    f"reorg would orphan {orphaned} blocks back to #{fork_point + 1}, "
+                    f"but deposits are credited at {self.n} confirmations"
+                )
             self._roll_back_above(fork_point)
             self.reorgs.append((orphaned, block["number"]))
 
@@ -63,6 +73,10 @@ class Indexer:
             if ours == first["parent_hash"] or not self.canonical:
                 return branch                      # attaches to our chain (or it's the very first block)
             ahead_of_us = first["number"] - 1 > self.head   # blocks missing between our head and this one
+            if not ahead_of_us and self.head - (first["number"] - 1) >= self.n:
+                # Already further back than the confirmation depth: stop asking the node.
+                raise ReorgBeyondConfirmationDepth(
+                    f"fork goes back past #{first['number']}, deeper than {self.n} confirmations")
             if ours is None and not ahead_of_us:
                 # Walked back past the oldest block we hold without finding a match.
                 raise ValueError(f"no common ancestor found above #{first['number'] - 1}")
