@@ -9,3 +9,4 @@ One small, production-minded build a day across DevOps, AI engineering, Web3 and
 | 03 | Zero-downtime shutdown: readiness, liveness and draining | day03-graceful-shutdown |
 | 04 | Hybrid retrieval: BM25 + embeddings with Reciprocal Rank Fusion | day04-hybrid-rrf |
 | 05 | Reorg-safe deposit indexer: confirmations, rollback and finality | day05-reorg-indexer |
+| 06 | Idempotency keys for payment POSTs: atomic claim, replay, lease, Vue client | day06-idempotency-keys |
