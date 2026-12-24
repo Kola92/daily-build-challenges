@@ -44,6 +44,9 @@ async function runTransfer(record, transfer, key) {
   try {
     let response;
     await session.withTransaction(async () => {
+      // Fence first: if another request took the key over, stop before touching any money
+      const held = await Idempotency.exists({ _id: record._id, status: 'IN_PROGRESS', lockToken: record.lockToken }).session(session);
+      if (!held) throw new Error('lost the idempotency key mid-request');
       response = await moveMoney(session, transfer, key);
       const done = await Idempotency.updateOne(
         { _id: record._id, status: 'IN_PROGRESS', lockToken: record.lockToken },
