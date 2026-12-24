@@ -31,6 +31,7 @@ class Windows:
         total, errors = self.sums(minute, width)
         return (errors / total / BUDGET if total else 0.0), total
 
+
 # name, long window, short window (minutes), burn threshold, severity
 RULES = [
     ('fast-burn', 60, 5, 14.4, 'page'),
@@ -58,6 +59,37 @@ def when(minute):
     return f'day {minute // 1440 + 1} {minute % 1440 // 60:02d}:{minute % 60:02d}'
 
 
+def budget_report(rows, period_days=30):
+    """Error budget for a 30-day SLO period, judged from the data we have.
+
+    Volume for the whole period is estimated from this file's average per minute.
+    Burn 1 spends the whole budget in period_days * 24 hours, so at burn b
+    the remaining share lasts remaining * period_hours / b hours.
+    """
+    w = Windows(rows)
+    minutes = len(rows)
+    period_minutes = period_days * 1440
+    allowed = BUDGET * w.total[-1] / minutes * period_minutes  # errors the period may have
+    spent = w.errors[-1] / allowed
+    out_at = next((m for m in range(minutes) if w.errors[m + 1] >= allowed), None)
+    burn_6h, _ = w.burn(minutes - 1, 360)
+    remaining = max(0.0, 1 - spent)
+    hours_left = remaining * period_days * 24 / burn_6h if remaining and burn_6h else None
+    return {'allowed': allowed, 'spent': spent, 'remaining': remaining,
+            'burn_6h': burn_6h, 'hours_left': hours_left, 'out_at': out_at}
+
+
+def print_budget(report):
+    print(f"\nError budget (30 days, about {report['allowed']:.0f} failed requests allowed): "
+          f"{report['spent']:.0%} spent, {report['remaining']:.0%} left")
+    if report['out_at'] is not None:
+        print(f"Budget exhausted at {when(report['out_at'])}; the 6h burn is still {report['burn_6h']:.1f}")
+    elif report['hours_left'] is not None:
+        print(f"At the current 6h burn of {report['burn_6h']:.1f}, the budget is exhausted in {report['hours_left']:.0f} hours")
+    else:
+        print('Nothing is burning the budget right now')
+
+
 if __name__ == '__main__':
     import time
     start = time.perf_counter()
@@ -65,3 +97,4 @@ if __name__ == '__main__':
     for minute, rule, state, long_burn, short_burn in evaluate(rows):
         print(f'{minute:>5}  {when(minute)}  {rule:<11} {state:<8}  long {long_burn:7.1f}  short {short_burn:7.1f}')
     print(f'\n{len(rows)} minutes evaluated in {time.perf_counter() - start:.3f} s')
+    print_budget(budget_report(rows))
