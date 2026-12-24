@@ -46,7 +46,7 @@ async function runTransfer(record, transfer, key) {
     await session.withTransaction(async () => {
       response = await moveMoney(session, transfer, key);
       const done = await Idempotency.updateOne(
-        { _id: record._id, status: 'IN_PROGRESS' },
+        { _id: record._id, status: 'IN_PROGRESS', lockToken: record.lockToken },
         { $set: { status: 'COMPLETED', response } },
         { session },
       );
@@ -92,7 +92,7 @@ function createApp({ afterClaim = async () => {} } = {}) {
     } catch (err) {
       // No final answer was saved, so free the key and let the next retry run it.
       // status: 'IN_PROGRESS' in the filter means a COMPLETED key is never deleted.
-      await Idempotency.deleteOne({ _id: record._id, status: 'IN_PROGRESS' });
+      await Idempotency.deleteOne({ _id: record._id, status: 'IN_PROGRESS', lockToken: record.lockToken });
       throw err;
     }
   });
@@ -106,4 +106,4 @@ function createApp({ afterClaim = async () => {} } = {}) {
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, runTransfer };

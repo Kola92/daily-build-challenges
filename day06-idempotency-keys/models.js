@@ -24,6 +24,8 @@ const idempotencySchema = new mongoose.Schema({
   requestHash: { type: String, required: true }, // fingerprint of the body, to catch a reused key
   status: { type: String, enum: ['IN_PROGRESS', 'COMPLETED'], required: true },
   response: { code: Number, body: mongoose.Schema.Types.Mixed }, // what we answered, for replays
+  lockedUntil: Date, // the lease: after this time, another request may take the key over
+  lockToken: String, // changes on every takeover, so a worker that lost the key can't finish or free it
   createdAt: { type: Date, default: Date.now, expires: 60 * 60 * 24 }, // MongoDB deletes it after 24 h
 });
 idempotencySchema.index({ scope: 1, key: 1 }, { unique: true });
