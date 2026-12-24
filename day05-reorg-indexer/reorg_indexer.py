@@ -16,6 +16,11 @@ class ReorgBeyondConfirmationDepth(Exception):
     """A reorg would remove a block whose deposits were already credited."""
 
 
+class FinalityViolation(ReorgBeyondConfirmationDepth):
+    """A reorg reaches below a finalized block. On Ethereum that would mean at least
+    a third of all staked ETH was slashed: stop everything and page a human."""
+
+
 class Indexer:
     def __init__(self, confirmations=12, get_block=None):
         self.n = confirmations
@@ -25,6 +30,7 @@ class Indexer:
         self.deposits = {}              # (tx_hash, idx) -> deposit record
         self.ledger = {}                # account -> credited amount
         self.reorgs = []                # (orphaned block count, new head) for each reorg, for checks
+        self.finalized = None           # highest finalized block number we've been told about
 
     @property
     def head(self):
@@ -34,7 +40,20 @@ class Indexer:
         b = self.canonical.get(number)
         return b["hash"] if b else None
 
-    # ---- the main entry point -------------------------------------------------
+    # ---- the main entry points ------------------------------------------------
+
+    def on_finalized(self, number):
+        """The node says block `number` is finalized (the "finalized" block tag).
+        Everything at or below it can never change, so drop the old blocks we kept
+        for reorg handling, and treat its deposits as final."""
+        if self.finalized is not None and number < self.finalized:
+            raise ValueError(f"finalized went backwards: #{number} after #{self.finalized}")
+        if self.head is None or number > self.head:
+            raise ValueError(f"can't finalize #{number}: our head is #{self.head}")
+        self.finalized = number
+        for n in [n for n in self.canonical if n < number]:
+            del self.canonical[n]       # keep the finalized block itself as the anchor
+        self._promote()
 
     def on_block(self, block):
         # Already processed this exact block (the feed sent it twice): nothing to do.
@@ -46,6 +65,8 @@ class Indexer:
         head = self.head
 
         if head is not None and branch[0]["number"] <= head:
+            if self.finalized is not None and fork_point < self.finalized:
+                raise FinalityViolation(f"reorg back to #{fork_point + 1} reaches below finalized #{self.finalized}")
             orphaned = head - fork_point
             # The oldest orphaned block has exactly `orphaned` confirmations. If that's
             # N or more, its deposits were credited. Refuse BEFORE changing anything.
@@ -73,6 +94,8 @@ class Indexer:
             if ours == first["parent_hash"] or not self.canonical:
                 return branch                      # attaches to our chain (or it's the very first block)
             ahead_of_us = first["number"] - 1 > self.head   # blocks missing between our head and this one
+            if self.finalized is not None and first["number"] - 1 < self.finalized:
+                raise FinalityViolation(f"fork goes back past finalized #{self.finalized}")
             if not ahead_of_us and self.head - (first["number"] - 1) >= self.n:
                 # Already further back than the confirmation depth: stop asking the node.
                 raise ReorgBeyondConfirmationDepth(
@@ -118,6 +141,10 @@ class Indexer:
     def _promote(self):
         head = self.head
         for rec in self.deposits.values():
-            if rec["status"] == PENDING and head - rec["block_number"] + 1 >= self.n:
+            if rec["status"] != PENDING:
+                continue
+            deep_enough = head - rec["block_number"] + 1 >= self.n
+            final = self.finalized is not None and rec["block_number"] <= self.finalized
+            if deep_enough or final:
                 rec["status"] = CONFIRMED
                 self.ledger[rec["account"]] = self.ledger.get(rec["account"], 0) + rec["amount"]
