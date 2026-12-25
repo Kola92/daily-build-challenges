@@ -1,0 +1,5 @@
+{
+  "name": "day10-streaming-csv-export",
+  "private": true,
+  "scripts": { "test": "node --test" }
+}
