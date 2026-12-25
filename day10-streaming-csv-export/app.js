@@ -10,12 +10,27 @@ const CSV_HEADERS = {
   'Content-Type': 'text/csv; charset=utf-8',
   'Content-Disposition': 'attachment; filename="statement.csv"',
   'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',   // the token in the URL must not leak to other sites
 };
 
-function makeApp({ openCursor, summary, loadAll }) {
+// tokens: from makeTokens(). If given, the export needs a valid single-use token.
+// apiKeys: bearer key -> the account it may download (stand-in for real login).
+function makeApp({ openCursor, summary, loadAll, tokens, apiKeys = {} }) {
   const app = express();
 
+  // Step 1 of a browser download: an authenticated call that returns a short-lived link.
+  app.post('/accounts/:id/statement-tokens', (req, res) => {
+    const key = (req.get('authorization') || '').replace(/^Bearer /, '');
+    if (!tokens || apiKeys[key] !== req.params.id) return res.status(401).json({ error: 'unauthorised' });
+    const token = tokens.issue(req.params.id);
+    res.json({ url: `/accounts/${req.params.id}/statement.csv?token=${token}`, expiresInSeconds: 60 });
+  });
+
   app.get('/accounts/:id/statement.csv', async (req, res, next) => {
+    if (tokens) {
+      const problem = tokens.redeem(req.query.token, req.params.id);
+      if (problem) return res.status(401).type('text').send(`download link ${problem}`);
+    }
     const failAt = Number.parseInt(req.query.failAt, 10) || undefined;
     const cursor = openCursor(req.params.id);
     cursor.once('close', () => memory.log('cursor closed'));

@@ -13,3 +13,4 @@ One small, production-minded build a day across DevOps, AI engineering, Web3 and
 | 07 | Multi-window burn-rate SLO alerts with error budget projection | day07-burn-rate-alerts |
 | 08 | Offline retrieval eval: Recall@k, MRR, nDCG and a bootstrap CI gate | day08-retrieval-eval |
 | 09 | Merkle sum tree proof of liabilities, with the flawed-tree cheat | day09-merkle-sum-por |
+| 10 | Backpressure: streaming a Mongo cursor to a CSV export | day10-streaming-csv-export |

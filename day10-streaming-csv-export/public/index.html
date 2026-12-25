@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KolaBank statement</title>
+  <style>
+    :root { --bg: #f5f7fa; --card: #ffffff; --text: #1b1f24; --muted: #57606a; --accent: #0b5cad; --line: #d8dee4; }
+    [data-theme="dark"] { --bg: #0d1117; --card: #161b22; --text: #e6edf3; --muted: #8b949e; --accent: #4493f8; --line: #30363d; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+           font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; transition: background .2s, color .2s; }
+    .card { width: min(420px, 92vw); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    h1 { font-size: 20px; margin: 0; }
+    p { color: var(--muted); margin: 6px 0 22px; }
+    .theme { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+    .download { width: 100%; padding: 14px; border: 0; border-radius: 10px; background: var(--accent); color: #fff;
+                font-size: 16px; font-weight: 600; cursor: pointer; }
+    .download:disabled { opacity: .6; cursor: wait; }
+    #status { min-height: 24px; margin-top: 14px; color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="top">
+      <h1>Account ACC-0001</h1>
+      <button class="theme" id="theme" aria-label="Switch light or dark mode">Light</button>
+    </div>
+    <p>Full transaction history, as a CSV file. Large statements download straight to disk.</p>
+    <button class="download" id="download">Download statement</button>
+    <div id="status" role="status"></div>
+  </main>
+  <script>
+    const html = document.documentElement;
+    const themeBtn = document.getElementById('theme');
+    themeBtn.onclick = () => {
+      const dark = html.dataset.theme === 'dark';
+      html.dataset.theme = dark ? 'light' : 'dark';
+      themeBtn.textContent = dark ? 'Dark' : 'Light';
+    };
+
+    const btn = document.getElementById('download');
+    const status = document.getElementById('status');
+    btn.onclick = async () => {
+      btn.disabled = true;
+      status.textContent = 'Getting a secure link...';
+      try {
+        // 1. Authenticated call. A real app sends the logged-in user's token here.
+        const res = await fetch('/accounts/ACC-0001/statement-tokens', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer demo-kola' },
+        });
+        if (!res.ok) throw new Error('not allowed');
+        const { url } = await res.json();
+        // 2. A plain navigation: the browser streams the file to disk, nothing piles up in this tab.
+        window.location.href = url;
+        status.textContent = 'Downloading. Check your downloads.';
+      } catch (err) {
+        status.textContent = `Couldn't start the download (${err.message}).`;
+      } finally {
+        btn.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
