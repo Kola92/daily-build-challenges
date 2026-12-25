@@ -112,7 +112,7 @@ def prove(tree, user_id):
     return tree.salts[user_id], tree.balances[user_id], path
 
 
-def verify(root_hash, root_sum, user_id, balance, salt, proof):
+def verify(root_hash, root_sum, user_id, balance, salt, proof, combine=None):
     """Rebuild from the customer's leaf up to the root.
     True only if BOTH the hash and the total match what was published."""
     try:
@@ -123,9 +123,9 @@ def verify(root_hash, root_sum, user_id, balance, salt, proof):
             if type(s_sum) is not int or s_sum < 0 or len(s_hash) != 32:
                 return False                   # a negative sibling would hide money
             if side == 'L':
-                node = parent((s_hash, s_sum), node)
+                node = (combine or parent)((s_hash, s_sum), node)
             elif side == 'R':
-                node = parent(node, (s_hash, s_sum))
+                node = (combine or parent)(node, (s_hash, s_sum))
             else:
                 return False
     except (ValueError, TypeError):
