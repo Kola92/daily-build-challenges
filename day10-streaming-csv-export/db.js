@@ -75,3 +75,9 @@ function openCursor(accountId) {
 }
 
 module.exports = { Txn, connect, seed, summary, openCursor };
+
+// Naive version, only for the memory comparison: the whole result in memory at once.
+function loadAll(accountId) {
+  return Txn.find({ accountId }).sort({ postedAt: 1, _id: 1 }).lean();
+}
+module.exports.loadAll = loadAll;

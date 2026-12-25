@@ -3,10 +3,16 @@
 // readable stream of transaction documents, so tests can pass a fake one.
 const express = require('express');
 const { pipeline } = require('node:stream/promises');
-const { toCsv } = require('./csv');
+const { HEADER, toCsv, toLine } = require('./csv');
 const memory = require('./memory');
 
-function makeApp({ openCursor, summary }) {
+const CSV_HEADERS = {
+  'Content-Type': 'text/csv; charset=utf-8',
+  'Content-Disposition': 'attachment; filename="statement.csv"',
+  'Cache-Control': 'no-store',
+};
+
+function makeApp({ openCursor, summary, loadAll }) {
   const app = express();
 
   app.get('/accounts/:id/statement.csv', async (req, res, next) => {
@@ -14,10 +20,7 @@ function makeApp({ openCursor, summary }) {
     const cursor = openCursor(req.params.id);
     cursor.once('close', () => memory.log('cursor closed'));
     memory.begin();
-
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="statement.csv"');
-    res.setHeader('Cache-Control', 'no-store');
+    res.set(CSV_HEADERS);
 
     try {
       // pipeline obeys backpressure: when res is full it stops reading the cursor.
@@ -31,6 +34,24 @@ function makeApp({ openCursor, summary }) {
       memory.end();
     }
   });
+
+  // The naive version, only for the memory comparison: load everything, build one string.
+  if (loadAll) {
+    app.get('/accounts/:id/statement-naive.csv', async (req, res) => {
+      memory.begin();
+      try {
+        const rows = await loadAll(req.params.id);          // every document in memory at once
+        let sum = 0n;
+        for (const t of rows) sum += BigInt(t.amountMinor);
+        const body = HEADER + rows.map(toLine).join('') + `#TRAILER,${rows.length},${sum}\n`;
+        res.set(CSV_HEADERS).send(body);                    // plus the whole file as one string
+        await new Promise((ok) => res.on('close', ok));     // keep measuring until it's sent
+        memory.log('naive download finished');
+      } finally {
+        memory.end();
+      }
+    });
+  }
 
   // A separate count and total, to check the CSV's trailer against.
   app.get('/accounts/:id/summary', async (req, res) => {
