@@ -31,18 +31,28 @@ async function connect() {
 }
 
 // Same numbers every run, so the totals are the same on your laptop and mine.
+// mulberry32: a tiny, well-mixed random generator. (A plain LCG's low bits repeat
+// with a short period, which made almost every narration the same.)
+function makeRandom(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;   // 0 <= r < 1
+  };
+}
+
 async function seed(accountId, count, batch = 10000) {
-  let x = 12345;
-  const next = () => (x = (x * 1103515245 + 12345) % 2147483648);
+  const random = makeRandom(12345);
   const t0 = Date.UTC(2025, 0, 1);
   for (let i = 0; i < count; i += batch) {
     const docs = [];
     for (let j = i; j < Math.min(i + batch, count); j += 1) {
       docs.push({
         accountId,
-        postedAt: new Date(t0 + j * 60000),               // one a minute
-        narration: NARRATIONS[next() % NARRATIONS.length],
-        amountMinor: (next() % 10000001) - 5000000,       // -50,000.00 to +50,000.00 naira
+        postedAt: new Date(t0 + j * 60000),                              // one a minute
+        narration: NARRATIONS[Math.floor(random() * NARRATIONS.length)],
+        amountMinor: Math.floor(random() * 10000001) - 5000000,          // -50,000 to +50,000 naira
       });
     }
     await Txn.collection.insertMany(docs, { ordered: false }); // raw driver: fast
