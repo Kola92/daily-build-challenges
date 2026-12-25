@@ -97,6 +97,42 @@ def load_csv(path):
         return [(row['user_id'].strip(), int(row['balance_minor'])) for row in csv.DictReader(f)]
 
 
+def prove(tree, user_id):
+    """What one customer needs to check their own balance: salt, balance, and the
+    sibling (hash, sum, side) at each level, bottom up. side 'L' = the sibling sits on the left."""
+    if user_id not in tree.index:
+        raise KeyError(f'unknown user_id: {user_id}')
+    pos = tree.index[user_id]
+    path = []
+    for level in tree.levels[:-1]:
+        sibling = pos ^ 1                      # flip the last bit: 4 <-> 5, 2 <-> 3
+        s_hash, s_sum = level[sibling]
+        path.append((s_hash, s_sum, 'L' if sibling < pos else 'R'))
+        pos //= 2                              # the parent's position on the next level up
+    return tree.salts[user_id], tree.balances[user_id], path
+
+
+def verify(root_hash, root_sum, user_id, balance, salt, proof):
+    """Rebuild from the customer's leaf up to the root.
+    True only if BOTH the hash and the total match what was published."""
+    try:
+        if type(balance) is not int or balance < 0:
+            return False
+        node = leaf(salt, user_id, balance)
+        for s_hash, s_sum, side in proof:
+            if type(s_sum) is not int or s_sum < 0 or len(s_hash) != 32:
+                return False                   # a negative sibling would hide money
+            if side == 'L':
+                node = parent((s_hash, s_sum), node)
+            elif side == 'R':
+                node = parent(node, (s_hash, s_sum))
+            else:
+                return False
+    except (ValueError, TypeError):
+        return False
+    return node == (root_hash, root_sum)
+
+
 if __name__ == '__main__':
     accounts = load_csv(sys.argv[1] if len(sys.argv) > 1 else 'accounts.csv')
     tree = build(accounts)
@@ -104,3 +140,9 @@ if __name__ == '__main__':
     print(f'accounts: {len(accounts)}   leaves after padding: {len(tree.levels[0])}   levels: {len(tree.levels)}')
     print(f'root hash: {root_hash.hex()}')
     print(f'root sum:  {root_sum} kobo  (total liabilities)')
+
+    salt, balance, proof = prove(tree, 'dayo')
+    print(f'\ndayo checks balance {balance} with {len(proof)} siblings:')
+    for s_hash, s_sum, side in proof:
+        print(f'  {side}  sum {s_sum:>11}  hash {s_hash.hex()[:16]}...')
+    print('dayo verifies:', verify(root_hash, root_sum, 'dayo', balance, salt, proof))
